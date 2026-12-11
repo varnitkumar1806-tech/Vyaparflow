@@ -318,8 +318,8 @@ function openUpiModal() {
     return;
   }
   const { grandTotal } = calculateCartTotal();
-  const upiId = "YOUR_PHONEPE_UPI_ID@ybl"; // <-- Paste your PhonePe UPI ID here
-  const payeeName = "VARNIT KUMAR BMMG MRS DULARI";
+  const upiId = "7037906165-2@ybl"; // <-- Paste your PhonePe UPI ID here
+  const payeeName = "VARNIT KUMAR";
   const upiPayUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${grandTotal.toFixed(2)}&cu=INR`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiPayUrl)}`;
 
