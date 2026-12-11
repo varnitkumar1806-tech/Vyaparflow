@@ -846,7 +846,14 @@ function playScanBeep() {
 }
 
 function openScannerModal() {
+  lastScannedCode = ""; // Reset so the same barcode can be scanned again immediately
+  lastScanTime = 0;
   openModal('scannerModal');
+
+  // Ensure any previous instance is cleared before starting
+  const readerEl = document.getElementById("barcodeReader");
+  if (readerEl) readerEl.innerHTML = "";
+
   html5QrScanner = new Html5Qrcode("barcodeReader");
   html5QrScanner.start(
     { facingMode: "environment" },
@@ -859,60 +866,67 @@ function openScannerModal() {
 }
 
 function closeScannerModal() {
+  lastScannedCode = "";
   if (html5QrScanner) {
-    html5QrScanner.stop().then(() => {
-      html5QrScanner.clear();
-      html5QrScanner = null;
-    }).catch(() => {});
+    const scannerRef = html5QrScanner;
+    html5QrScanner = null;
+    scannerRef.stop().then(() => scannerRef.clear()).catch(() => {});
   }
   closeModal('scannerModal');
 }
 
 function onBarcodeScanned(decodedText) {
+  const cleanCode = String(decodedText).trim();
   const now = Date.now();
-  if (decodedText === lastScannedCode && now - lastScanTime < 2000) return;
-  lastScannedCode = decodedText;
+  if (!cleanCode || (cleanCode === lastScannedCode && now - lastScanTime < 2000)) return;
+  lastScannedCode = cleanCode;
   lastScanTime = now;
 
   playScanBeep();
 
-  const mappedProdId = barcodeMap[decodedText] || decodedText;
-  const existingProduct = products.find(p => p.id === mappedProdId);
+  // Reload latest map & products so newly saved items are always found
+  barcodeMap = JSON.parse(localStorage.getItem('vyapar_barcode_map')) || barcodeMap;
+  const mappedProdId = barcodeMap[cleanCode] || cleanCode;
+  const existingProduct = products.find(p => p.id === mappedProdId || p.barcode === cleanCode);
 
   if (existingProduct) {
     addToCart(existingProduct.id);
-    showToast(`Scanned: ${existingProduct.name}`);
+    closeScannerModal(); // Close camera so you immediately see the item in the bill
+    showToast(`Added to bill: ${existingProduct.name}`);
     return;
   }
 
   closeScannerModal();
-  const prodName = prompt(`New Barcode (${decodedText}) detected!\nEnter Product Name:`);
-  if (!prodName || !prodName.trim()) return;
+  setTimeout(() => {
+    const prodName = prompt(`New Barcode (${cleanCode}) detected!\nEnter Product Name:`);
+    if (!prodName || !prodName.trim()) return;
 
-  const prodPrice = parseFloat(prompt(`Enter Selling Price (₹) for ${prodName.trim()}:`));
-  if (isNaN(prodPrice) || prodPrice <= 0) {
-    showToast("Invalid price. Item not saved.");
-    return;
-  }
+    const prodPrice = parseFloat(prompt(`Enter Selling Price (₹) for ${prodName.trim()}:`));
+    if (isNaN(prodPrice) || prodPrice <= 0) {
+      showToast("Invalid price. Item not saved.");
+      return;
+    }
 
-  const newProd = {
-    id: `P${Math.floor(100 + Math.random() * 900)}`,
-    name: prodName.trim(),
-    category: "Scanned Items",
-    unit: "1 pc",
-    price: prodPrice,
-    stock: 50
-  };
+    const newProd = {
+      id: `P${Math.floor(100 + Math.random() * 900)}`,
+      barcode: cleanCode,
+      name: prodName.trim(),
+      category: "Scanned Items",
+      unit: "1 pc",
+      price: prodPrice,
+      stock: 50
+    };
 
-  products.push(newProd);
-  barcodeMap[decodedText] = newProd.id;
-  localStorage.setItem('vyapar_barcode_map', JSON.stringify(barcodeMap));
-  saveState();
-  renderCategoryPills();
-  renderCatalog();
-  renderInventoryTable();
-  addToCart(newProd.id);
-  showToast(`Saved & added ${newProd.name}!`);
+    products.push(newProd);
+    barcodeMap[cleanCode] = newProd.id;
+    localStorage.setItem('vyapar_barcode_map', JSON.stringify(barcodeMap));
+    saveState();
+    renderCategoryPills();
+    renderCatalog();
+    renderInventoryTable();
+    addToCart(newProd.id);
+    showToast(`Saved & added ${newProd.name} to bill!`);
+  }, 150);
 }
 
 function previewLoosePrice() {
