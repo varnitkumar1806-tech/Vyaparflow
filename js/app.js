@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateAnalytics();
   initAnalyticsCharts();
 });
+if (typeof initRemoteScannerCheck === 'function') initRemoteScannerCheck();
 
 // Save State
 function saveState() {
