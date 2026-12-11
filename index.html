@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VyaparFlow - Smart Retail POS & Khata Ledger</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- FontAwesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Chart.js for analytics -->
+   <!-- Barcode Scanner Library -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-brand">
+      <i class="fa-solid fa-store brand-icon"></i>
+      <div>
+        <h1>VyaparFlow</h1>
+        <span class="subtitle">Smart Retail Ledger & POS System</span>
+      </div>
+    </div>
+    
+    <div class="nav-actions">
+      <button class="btn btn-voice" id="voiceAssistantBtn" onclick="openVoiceModal()">
+        <i class="fa-solid fa-microphone"></i> Quick Voice Entry
+      </button>
+      <div class="store-badge">
+        <i class="fa-solid fa-circle-check text-green"></i> System Active (Local Storage)
+      </div>
+    </div>
+  </header>
+
+  <!-- Main App Container -->
+  <div class="app-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <ul class="nav-links">
+        <li class="nav-item active" onclick="switchTab('posTab', this)">
+          <i class="fa-solid fa-cash-register"></i>
+          <span>Billing POS</span>
+        </li>
+        <li class="nav-item" onclick="switchTab('khataTab', this)">
+          <i class="fa-solid fa-book-journal-whills"></i>
+          <span>Digital Khata</span>
+        </li>
+        <li class="nav-item" onclick="switchTab('inventoryTab', this)">
+          <i class="fa-solid fa-boxes-stacked"></i>
+          <span>Inventory</span>
+        </li>
+        <li class="nav-item" onclick="switchTab('analyticsTab', this)">
+          <i class="fa-solid fa-chart-line"></i>
+          <span>Analytics & Reports</span>
+        </li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <p><strong>B.Tech Project Presentation</strong></p>
+        <small>Web Dev Internship Prototype</small>
+      </div>
+    </aside>
+
+    <!-- Content Workspace -->
+    <main class="main-content">
+      
+      <!-- TAB 1: POS BILLING -->
+      <section id="posTab" class="tab-pane active">
+        <div class="pos-grid">
+          <!-- Left: Product Catalog -->
+          <div class="catalog-panel">
+            <div class="catalog-header">
+              <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="posSearchInput" placeholder="Search product or enter barcode..." oninput="renderCatalog()">
+                <button class="btn btn-primary btn-sm" onclick="openScannerModal()" title="Scan Product Barcode">
+                  <i class="fa-solid fa-barcode"></i> Scan
+                </button>
+                <button class="btn btn-secondary btn-sm" onclick="openModal('looseItemModal')" title="Add Loose Item by Weight">
+                  <i class="fa-solid fa-weight-scale"></i> Loose
+                </button>
+              </div>
+              <div class="category-pills" id="categoryPills">
+                <!-- Injected via JS -->
+              </div>
+            </div>
+
+            <div class="catalog-grid" id="catalogGrid">
+              <!-- Products injected via JS -->
+            </div>
+          </div>
+
+          <!-- Right: Cart & Checkout -->
+          <div class="cart-panel">
+            <div class="cart-header">
+              <h3><i class="fa-solid fa-receipt"></i> Current Order</h3>
+              <button class="btn-text-danger" onclick="clearCart()"><i class="fa-solid fa-trash-can"></i> Clear</button>
+            </div>
+
+            <!-- Customer tagging for bill -->
+            <div class="cart-customer-select">
+              <label><i class="fa-solid fa-user"></i> Customer:</label>
+              <select id="cartCustomerSelect">
+                <option value="">Walk-in Customer (Cash/UPI)</option>
+                <!-- Populated via JS -->
+              </select>
+            </div>
+
+            <div class="cart-items-container" id="cartItemsList">
+              <!-- Items in cart injected via JS -->
+            </div>
+
+            <div class="cart-summary">
+              <div class="summary-row">
+                <span>Subtotal</span>
+                <span id="summarySubtotal">₹0.00</span>
+              </div>
+              <div class="summary-row">
+                <span>GST / Tax (5%)</span>
+                <span id="summaryTax">₹0.00</span>
+              </div>
+              <div class="summary-row discount-row">
+                <span>Discount (₹)</span>
+                <input type="number" id="discountInput" value="0" min="0" onchange="calculateCartTotal()" style="width: 70px; text-align: right;">
+              </div>
+              <div class="summary-row total-row">
+                <span>Grand Total</span>
+                <span id="summaryTotal">₹0.00</span>
+              </div>
+              <div class="summary-row" style="align-items: center; margin-top: 8px;">
+                <span>Cash Given (₹)</span>
+                <input type="number" id="cashGivenInput" placeholder="0" min="0" oninput="calculateCashChange()" style="width: 85px; text-align: right; padding: 3px 6px; border: 1px solid var(--border); border-radius: 4px;">
+              </div>
+              <div class="summary-row" style="font-weight: 600; color: var(--success);">
+                <span>Return Change</span>
+                <span id="cashChangeDisplay">₹0.00</span>
+              </div>
+
+              <div class="payment-action-buttons">
+                <button class="btn btn-pay btn-cash" onclick="processCheckout('Cash')">
+                  <i class="fa-solid fa-money-bill-wave"></i> Cash
+                </button>
+                <button class="btn btn-pay btn-upi" onclick="openUpiModal()">
+                  <i class="fa-solid fa-qrcode"></i> UPI QR
+                </button>
+                <button class="btn btn-pay btn-credit" onclick="processCheckout('Credit')">
+                  <i class="fa-solid fa-file-invoice"></i> Add to Khata
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: DIGITAL KHATA -->
+      <section id="khataTab" class="tab-pane">
+        <div class="khata-layout">
+          <!-- Customer List -->
+          <div class="khata-sidebar">
+            <div class="khata-sidebar-header">
+              <h3><i class="fa-solid fa-address-book"></i> Customers</h3>
+              <button class="btn btn-primary btn-sm" onclick="openAddCustomerModal()">+ New</button>
+            </div>
+            <div class="search-box">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="khataSearchInput" placeholder="Search customer name/phone..." oninput="renderKhataCustomers()">
+            </div>
+            <div class="customer-list" id="customerListContainer">
+              <!-- Customers list injected via JS -->
+            </div>
+          </div>
+
+          <!-- Customer Ledger Details -->
+          <div class="khata-details-panel" id="khataDetailsPanel">
+            <!-- Injected when customer selected -->
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: INVENTORY -->
+      <section id="inventoryTab" class="tab-pane">
+        <div class="panel-card">
+          <div class="inventory-toolbar">
+            <div class="search-box" style="max-width: 350px;">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="inventorySearchInput" placeholder="Filter inventory items..." oninput="renderInventoryTable()">
+            </div>
+            <button class="btn btn-primary" onclick="openAddProductModal()">
+              <i class="fa-solid fa-plus"></i> Add New Product
+            </button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Item Code</th>
+                  <th>Product Name</th>
+                  <th>Category</th>
+                  <th>Unit</th>
+                  <th>Price (₹)</th>
+                  <th>Stock Available</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryTableBody">
+                <!-- Table rows injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ANALYTICS -->
+      <section id="analyticsTab" class="tab-pane">
+        <div class="analytics-metrics-grid">
+          <div class="metric-card">
+            <div class="metric-icon blue"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Today's Revenue</span>
+              <h2 id="metricTotalRevenue">₹0</h2>
+            </div>
+          </div>
+          <!-- Today's Total Profit Card -->
+          <div class="metric-card">
+            <div class="metric-icon green"><i class="fa-solid fa-chart-line"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Today's Total Profit</span>
+              <h2 id="metricTodayProfit" class="text-green">₹0</h2>
+            </div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon green"><i class="fa-solid fa-bag-shopping"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Total Invoices</span>
+              <h2 id="metricTotalSales">0</h2>
+            </div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon red"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Total Udhaar / Pending</span>
+              <h2 id="metricTotalPending">₹0</h2>
+            </div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon orange"><i class="fa-solid fa-boxes-stacked"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Low Stock Alerts</span>
+              <h2 id="metricLowStockCount">0</h2>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-container panel-card">
+            <h3>Sales Trend (Recent Transactions)</h3>
+            <canvas id="salesChart"></canvas>
+          </div>
+          <div class="chart-container panel-card">
+            <h3>Payment Method Breakdown</h3>
+            <canvas id="paymentModeChart"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-card mt-4">
+          <div class="flex-between">
+            <h3>Recent Sales Log</h3>
+            <button class="btn btn-secondary btn-sm" onclick="exportTransactionsCSV()">
+              <i class="fa-solid fa-file-csv"></i> Export to CSV
+            </button>
+          </div>
+          <div class="table-responsive mt-2">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Invoice ID</th>
+                  <th>Date & Time</th>
+                  <th>Customer</th>
+                  <th>Payment Type</th>
+                  <th>Amount</th>
+                  <th>Print</th>
+                </tr>
+              </thead>
+              <tbody id="recentTransactionsTableBody">
+                <!-- Transactions injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODALS -->
+
+  <!-- Invoice / Receipt Modal -->
+  <div class="modal" id="invoiceModal">
+    <div class="modal-content invoice-card">
+      <div id="printableInvoiceArea">
+        <!-- Rendered invoice printable layout -->
+      </div>
+      <div class="modal-actions no-print">
+        <button class="btn btn-primary" onclick="window.print()">
+          <i class="fa-solid fa-print"></i> Print Invoice
+        </button>
+        <button class="btn btn-success" onclick="shareInvoiceWhatsApp()">
+          <i class="fa-brands fa-whatsapp"></i> WhatsApp Bill
+        </button>
+        <button class="btn btn-secondary" onclick="closeModal('invoiceModal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPI QR Payment Modal -->
+  <div class="modal" id="upiModal">
+    <div class="modal-content upi-card text-center">
+      <h3>Scan to Pay via UPI</h3>
+      <p class="text-muted">Instant payment to Merchant QR</p>
+      <div class="qr-box">
+        <img id="upiQrImage" src="" alt="UPI QR Code" style="width: 200px; height: 200px; border: 1px solid #ddd; border-radius: 8px;">
+      </div>
+      <h2 id="upiPayableAmount" class="text-green mt-2">₹0.00</h2>
+      <p class="small text-muted">Supports Google Pay, PhonePe, Paytm, BHIM</p>
+      <div class="modal-actions mt-3">
+        <button class="btn btn-success" onclick="confirmUpiPayment()">
+          <i class="fa-solid fa-check"></i> Payment Received
+        </button>
+        <button class="btn btn-secondary" onclick="closeModal('upiModal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Product Modal -->
+  <div class="modal" id="addProductModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Add New Inventory Product</h3>
+        <span class="close-btn" onclick="closeModal('addProductModal')">&times;</span>
+      </div>
+      <form id="addProductForm" onsubmit="handleCreateProduct(event)">
+        <div class="form-group">
+          <label>Product Name</label>
+          <input type="text" id="newProdName" required placeholder="e.g. Fortune Sunflower Oil 1L">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Category</label>
+            <input type="text" id="newProdCategory" required placeholder="e.g. Staples, Dairy, Snacks">
+          </div>
+          <div class="form-group">
+            <label>Unit / Pack</label>
+            <input type="text" id="newProdUnit" required placeholder="e.g. 1 kg, 500 ml, Pack">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Selling Price (₹)</label>
+            <input type="number" id="newProdPrice" step="0.5" required placeholder="e.g. 140">
+          </div>
+          <div class="form-group">
+            <label>Initial Stock</label>
+            <input type="number" id="newProdStock" required placeholder="e.g. 50">
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Save Product</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('addProductModal')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Customer Modal -->
+  <div class="modal" id="addCustomerModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Add New Khata Customer</h3>
+        <span class="close-btn" onclick="closeModal('addCustomerModal')">&times;</span>
+      </div>
+      <form id="addCustomerForm" onsubmit="handleCreateCustomer(event)">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="newCustName" required placeholder="e.g. Ramesh Sharma">
+        </div>
+        <div class="form-group">
+          <label>WhatsApp / Phone Number</label>
+          <input type="tel" id="newCustPhone" required placeholder="e.g. 9876543210">
+        </div>
+        <div class="form-group">
+          <label>Opening Udhaar / Balance (₹)</label>
+          <input type="number" id="newCustBalance" value="0" placeholder="0 if no pending balance">
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Register Customer</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('addCustomerModal')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Khata Transaction Entry Modal -->
+  <div class="modal" id="khataEntryModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="khataEntryTitle">Add Transaction Entry</h3>
+        <span class="close-btn" onclick="closeModal('khataEntryModal')">&times;</span>
+      </div>
+      <form id="khataEntryForm" onsubmit="handleSaveKhataEntry(event)">
+        <input type="hidden" id="entryCustomerId">
+        <input type="hidden" id="entryType">
+        <div class="form-group">
+          <label>Amount (₹)</label>
+          <input type="number" id="entryAmount" required min="1" placeholder="Enter amount">
+        </div>
+        <div class="form-group">
+          <label>Description / Note</label>
+          <input type="text" id="entryDescription" required placeholder="e.g. Grocery items purchased, Cash settlement">
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary" id="saveKhataEntryBtn">Save Entry</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('khataEntryModal')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- Barcode Scanner Modal -->
+  <div class="modal" id="scannerModal">
+    <div class="modal-content text-center">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-barcode text-blue"></i> Scan Product Barcode</h3>
+        <span class="close-btn" onclick="closeScannerModal()">&times;</span>
+      </div>
+      <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 10px;">Point rear camera at product barcode. Unknown barcodes will be saved automatically.</p>
+      <div id="barcodeReader" style="width: 100%; border-radius: 8px; overflow: hidden;"></div>
+      <div class="modal-actions mt-3">
+        <button class="btn btn-secondary" onclick="closeScannerModal()">Stop & Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loose Item Weight Modal -->
+  <div class="modal" id="looseItemModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-weight-scale text-blue"></i> Loose Item Calculator</h3>
+        <span class="close-btn" onclick="closeModal('looseItemModal')">&times;</span>
+      </div>
+      <div class="form-group">
+        <label>Item Name (e.g. Toor Dal, Loose Rice, Sugar)</label>
+        <input type="text" id="looseItemName" placeholder="e.g. Loose Basmati Rice">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Rate per 1 Kg (₹)</label>
+          <input type="number" id="looseRatePerKg" placeholder="e.g. 120" oninput="previewLoosePrice()">
+        </div>
+        <div class="form-group">
+          <label>Select Weight</label>
+          <select id="looseWeightGrams" onchange="previewLoosePrice()">
+            <option value="100">100 g</option>
+            <option value="250">250 g (1 Pav)</option>
+            <option value="500" selected>500 g (Half Kg)</option>
+            <option value="750">750 g</option>
+            <option value="1000">1 Kg (1000 g)</option>
+            <option value="2000">2 Kg</option>
+            <option value="5000">5 Kg</option>
+          </select>
+        </div>
+      </div>
+      <div style="background: var(--primary-light); padding: 12px; border-radius: 8px; text-align: center; font-weight: 700; font-size: 1.1rem; color: var(--primary);">
+        Calculated Price: <span id="looseCalculatedPrice">₹0.00</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" onclick="addLooseItemToCart()">Add to Bill</button>
+        <button class="btn btn-secondary" onclick="closeModal('looseItemModal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice Assistant Modal -->
+  <div class="modal" id="voiceModal">
+    <div class="modal-content voice-card text-center">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-microphone-lines text-blue"></i> Voice & NLP Quick Entry</h3>
+        <span class="close-btn" onclick="closeModal('voiceModal')">&times;</span>
+      </div>
+      <p class="text-muted mt-2">Speak naturally in Hindi/English to add products to cart or record khata entries.</p>
+      
+      <div class="mic-circle" id="micStatusBtn" onclick="toggleSpeechRecognition()">
+        <i class="fa-solid fa-microphone"></i>
+      </div>
+      <div id="voiceStatusText" class="voice-status">Tap microphone and speak...</div>
+
+      <div class="voice-input-preview">
+        <textarea id="voiceTranscriptionInput" rows="2" placeholder="Recognized speech will appear here... You can also type here."></textarea>
+      </div>
+
+      <div class="sample-phrases">
+        <p><strong>Sample voice commands you can try:</strong></p>
+        <span class="badge-phrase" onclick="insertSampleVoice('Add 2 kg Sugar to cart')">"Add 2 kg Sugar to cart"</span>
+        <span class="badge-phrase" onclick="insertSampleVoice('Add 1 Mustard Oil to bill')">"Add 1 Mustard Oil to bill"</span>
+        <span class="badge-phrase" onclick="insertSampleVoice('Record 500 Udhaar for Ramesh')">"Record 500 Udhaar for Ramesh"</span>
+      </div>
+
+      <div class="modal-actions mt-3">
+        <button class="btn btn-primary" onclick="processVoiceCommand()">Execute Command</button>
+        <button class="btn btn-secondary" onclick="closeModal('voiceModal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast">Action completed successfully</div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
