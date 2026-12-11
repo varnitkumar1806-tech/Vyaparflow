@@ -519,6 +519,56 @@
       </div>
     </div>
   </div>
+  <!-- Laptop Pairing QR Modal (Host View) -->
+  <div class="modal" id="remoteConnectModal">
+    <div class="modal-content text-center">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-mobile-screen-button text-blue"></i> Connect Phone as Wireless Scanner</h3>
+        <span class="close-btn" onclick="closeModal('remoteConnectModal')">&times;</span>
+      </div>
+      <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 12px;">
+        Scan this QR code with your phone or tablet camera. Items you scan on your phone will automatically appear in this laptop's bill!
+      </p>
+      <div style="background: #fff; padding: 12px; display: inline-block; border: 1px solid var(--border); border-radius: 10px;">
+        <img id="remotePairQrImg" src="" alt="Pairing QR" style="width: 210px; height: 210px; display: block;">
+      </div>
+      <div id="remoteConnectionStatus" style="margin-top: 12px; font-weight: 600; color: var(--primary);">
+        <i class="fa-solid fa-spinner fa-spin"></i> Waiting for phone to scan QR...
+      </div>
+      <p class="text-muted" style="font-size: 0.75rem; margin-top: 6px;">
+        Note: Both devices need internet access and the site must be opened via an HTTPS link (e.g. Netlify).
+      </p>
+      <div class="modal-actions mt-3">
+        <button class="btn btn-secondary" onclick="closeModal('remoteConnectModal')">Hide (Keep Connected)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Mobile Remote Scanner Overlay (Phone/Tablet View) -->
+  <div id="mobileRemoteOverlay" style="display: none; position: fixed; inset: 0; background: #0f172a; color: #fff; z-index: 9999; flex-direction: column; padding: 18px; overflow-y: auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <div>
+        <h3 style="margin: 0; font-size: 1.1rem;"><i class="fa-solid fa-barcode"></i> VyaparFlow Mobile Scanner</h3>
+        <span id="mobileSyncBadge" style="font-size: 0.8rem; color: #facc15;">Connecting to Laptop...</span>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="exitMobileRemoteMode()">Exit</button>
+    </div>
+
+    <div id="mobileBarcodeReader" style="width: 100%; max-width: 420px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000;"></div>
+
+    <div style="margin-top: 16px; max-width: 420px; width: 100%; margin-left: auto; margin-right: auto;">
+      <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 6px;">Or type barcode / item ID manually:</p>
+      <div style="display: flex; gap: 8px;">
+        <input type="text" id="mobileManualCodeInput" placeholder="e.g. P101 or barcode" style="flex: 1; padding: 10px; border-radius: 8px; border: none; font-size: 1rem;">
+        <button class="btn btn-success" onclick="sendManualRemoteBarcode()">Send</button>
+      </div>
+
+      <div style="margin-top: 16px; background: #1e293b; padding: 12px; border-radius: 10px;">
+        <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 6px;">Recently Sent to Laptop Bill:</div>
+        <div id="mobileSentLog" style="font-size: 0.9rem; color: #4ade80;">No items scanned yet.</div>
+      </div>
+    </div>
+  </div>
 
   <!-- Notification Toast -->
   <div id="toast" class="toast">Action completed successfully</div>
