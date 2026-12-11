@@ -1014,3 +1014,199 @@ Thank you for shopping with us!`;
 
   window.open(`https://wa.me/91${phone}?text=${encodeURIComponent(receiptText)}`, '_blank');
 }
+// ----------------------------------------------------
+// WIRELESS PHONE / TABLET REMOTE BARCODE SCANNER
+// ----------------------------------------------------
+let hostPeer = null;
+let hostPeerId = null;
+let remoteConn = null;
+let mobileQrScanner = null;
+
+// 1. Check on page load if this device opened a ?remote=SESSION_ID link
+function initRemoteScannerCheck() {
+  const params = new URLSearchParams(window.location.search);
+  const targetHostId = params.get('remote');
+  if (targetHostId) {
+    startMobileRemoteClient(targetHostId);
+  }
+}
+
+// 2. LAPTOP (HOST): Generate QR Code & Listen for Phone Scans
+function openRemoteConnectModal() {
+  if (window.location.protocol === 'file:') {
+    showToast("Upload folder to Netlify Drop (HTTPS) first so your phone can open the QR link!");
+    return;
+  }
+
+  openModal('remoteConnectModal');
+
+  // Reuse existing session if already initialized
+  if (hostPeer && hostPeerId) return;
+
+  const randomCode = 'VF-' + Math.floor(100000 + Math.random() * 900000);
+  hostPeer = new Peer(randomCode);
+
+  hostPeer.on('open', (id) => {
+    hostPeerId = id;
+    const baseUrl = window.location.origin + window.location.pathname;
+    const connectUrl = `${baseUrl}?remote=${encodeURIComponent(id)}`;
+    const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(connectUrl)}`;
+    document.getElementById('remotePairQrImg').src = qrImgUrl;
+  });
+
+  hostPeer.on('connection', (conn) => {
+    document.getElementById('remoteConnectionStatus').innerHTML =
+      `<span style="color: var(--success);"><i class="fa-solid fa-circle-check"></i> Phone Connected! Scan items freely.</span>`;
+    document.getElementById('remoteBtnLabel').innerText = "Phone Connected";
+    showToast("Mobile scanner connected wirelessly!");
+
+    conn.on('data', (payload) => {
+      if (payload && payload.type === 'SCAN_BARCODE') {
+        handleRemoteBarcodeFromPhone(payload.code, conn);
+      }
+    });
+
+    conn.on('close', () => {
+      document.getElementById('remoteConnectionStatus').innerHTML =
+        `<span style="color: var(--danger);">Phone disconnected. Scan QR again to reconnect.</span>`;
+      document.getElementById('remoteBtnLabel').innerText = "Connect Phone";
+    });
+  });
+
+  hostPeer.on('error', (err) => {
+    console.error(err);
+    document.getElementById('remoteConnectionStatus').innerText = "Connection error. Refresh and retry.";
+  });
+}
+
+// Process barcode sent wirelessly from the phone and add to laptop's bill
+function handleRemoteBarcodeFromPhone(rawCode, conn) {
+  const cleanCode = String(rawCode).trim();
+  if (!cleanCode) return;
+
+  playScanBeep();
+  barcodeMap = JSON.parse(localStorage.getItem('vyapar_barcode_map')) || barcodeMap;
+  const mappedProdId = barcodeMap[cleanCode] || cleanCode;
+  const existingProduct = products.find(p => p.id === mappedProdId || p.barcode === cleanCode);
+
+  if (existingProduct) {
+    addToCart(existingProduct.id);
+    showToast(`Phone Scan Added: ${existingProduct.name}`);
+    if (conn && conn.open) {
+      conn.send({ type: 'ACK', status: 'ADDED', name: existingProduct.name, price: existingProduct.price });
+    }
+    return;
+  }
+
+  // If unknown barcode is scanned from phone, prompt on laptop to save it once
+  const prodName = prompt(`New Barcode (${cleanCode}) scanned from Phone!\nEnter Product Name:`);
+  if (!prodName || !prodName.trim()) {
+    if (conn && conn.open) conn.send({ type: 'ACK', status: 'CANCELLED', code: cleanCode });
+    return;
+  }
+
+  const prodPrice = parseFloat(prompt(`Enter Selling Price (₹) for ${prodName.trim()}:`));
+  if (isNaN(prodPrice) || prodPrice <= 0) return;
+
+  const newProd = {
+    id: `P${Math.floor(100 + Math.random() * 900)}`,
+    barcode: cleanCode,
+    name: prodName.trim(),
+    category: "Scanned Items",
+    unit: "1 pc",
+    price: prodPrice,
+    stock: 50
+  };
+
+  products.push(newProd);
+  barcodeMap[cleanCode] = newProd.id;
+  localStorage.setItem('vyapar_barcode_map', JSON.stringify(barcodeMap));
+  saveState();
+  renderCategoryPills();
+  renderCatalog();
+  renderInventoryTable();
+  addToCart(newProd.id);
+  showToast(`Saved & Added: ${newProd.name}`);
+
+  if (conn && conn.open) {
+    conn.send({ type: 'ACK', status: 'ADDED', name: newProd.name, price: newProd.price });
+  }
+}
+
+// 3. PHONE / TABLET (CLIENT): Open Camera & Stream Scans to Laptop
+function startMobileRemoteClient(targetHostId) {
+  const overlay = document.getElementById('mobileRemoteOverlay');
+  const badge = document.getElementById('mobileSyncBadge');
+  overlay.style.display = 'flex';
+
+  const clientPeer = new Peer();
+  clientPeer.on('open', () => {
+    remoteConn = clientPeer.connect(targetHostId);
+
+    remoteConn.on('open', () => {
+      badge.innerText = "Connected to Laptop POS";
+      badge.style.color = "#4ade80";
+    });
+
+    remoteConn.on('data', (reply) => {
+      if (reply && reply.type === 'ACK' && reply.status === 'ADDED') {
+        document.getElementById('mobileSentLog').innerHTML =
+          `Added: <strong>${reply.name}</strong> (₹${reply.price})<br><small style="color:#94a3b8;">Ready for next item...</small>`;
+      }
+    });
+
+    remoteConn.on('close', () => {
+      badge.innerText = "Disconnected from Laptop";
+      badge.style.color = "#f87171";
+    });
+  });
+
+  // Start rear camera scanner on phone
+  let lastMobileCode = "";
+  let lastMobileTime = 0;
+
+  mobileQrScanner = new Html5Qrcode("mobileBarcodeReader");
+  mobileQrScanner.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: { width: 250, height: 150 } },
+    (decodedText) => {
+      const code = String(decodedText).trim();
+      const now = Date.now();
+      if (!code || (code === lastMobileCode && now - lastMobileTime < 2000)) return;
+      lastMobileCode = code;
+      lastMobileTime = now;
+
+      playScanBeep();
+      if (remoteConn && remoteConn.open) {
+        remoteConn.send({ type: 'SCAN_BARCODE', code });
+        document.getElementById('mobileSentLog').innerText = `Sent barcode: ${code}...`;
+      } else {
+        alert("Not connected to laptop! Please re-scan the pairing QR.");
+      }
+    }
+  ).catch(() => {
+    badge.innerText = "Camera blocked (Use manual box below or HTTPS)";
+    badge.style.color = "#f87171";
+  });
+}
+
+function sendManualRemoteBarcode() {
+  const input = document.getElementById('mobileManualCodeInput');
+  const code = input.value.trim();
+  if (!code) return;
+  if (remoteConn && remoteConn.open) {
+    playScanBeep();
+    remoteConn.send({ type: 'SCAN_BARCODE', code });
+    document.getElementById('mobileSentLog').innerText = `Sent: ${code}...`;
+    input.value = '';
+  } else {
+    alert("Not connected to laptop.");
+  }
+}
+
+function exitMobileRemoteMode() {
+  if (mobileQrScanner) {
+    mobileQrScanner.stop().catch(() => {});
+  }
+  window.location.href = window.location.origin + window.location.pathname;
+}
