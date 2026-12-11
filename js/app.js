@@ -318,9 +318,10 @@ function openUpiModal() {
     return;
   }
   const { grandTotal } = calculateCartTotal();
-  const upiId = "vyaparflow@okaxis";
-  const upiPayUrl = `upi://pay?pa=${upiId}&pn=VyaparFlowMart&am=${grandTotal.toFixed(2)}&cu=INR`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiPayUrl)}`;
+  const upiId = "YOUR_PHONEPE_UPI_ID@ybl"; // <-- Paste your PhonePe UPI ID here
+  const payeeName = "VARNIT KUMAR BMMG MRS DULARI";
+  const upiPayUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${grandTotal.toFixed(2)}&cu=INR`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiPayUrl)}`;
 
   document.getElementById('upiQrImage').src = qrUrl;
   document.getElementById('upiPayableAmount').innerText = `₹${grandTotal.toFixed(2)}`;
