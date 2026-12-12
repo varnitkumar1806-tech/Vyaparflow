@@ -308,9 +308,9 @@ function generatePrintableInvoice(id, date, custName, items, sub, tax, disc, tot
   const container = document.getElementById('printableInvoiceArea');
   container.innerHTML = `
     <div class="receipt-title">
-      <h2>VYAPARFLOW MART</h2>
-      <p>Azamgarh, UP - 276001</p>
-      <p>GSTIN: 09AAAAA0000A1Z5</p>
+      <h2>${shopProfile.shopName || 'VYAPARFLOW MART'}</h2>
+      <p>${shopProfile.address || 'Azamgarh, UP - 276001'}</p>
+      ${shopProfile.phone ? `<p>Ph: ${shopProfile.phone}</p>` : ''}
     </div>
     <div style="margin: 10px 0; font-size: 0.85rem;">
       <div><strong>Invoice:</strong> ${id}</div>
