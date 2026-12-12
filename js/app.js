@@ -6,6 +6,29 @@ let customers = JSON.parse(localStorage.getItem('vyapar_customers')) || INITIAL_
 let transactions = JSON.parse(localStorage.getItem('vyapar_transactions')) || INITIAL_TRANSACTIONS;
 let barcodeMap = JSON.parse(localStorage.getItem('vyapar_barcode_map')) || {};
 let lastInvoiceData = null;
+// Firebase Configuration (Paste your keys from Firebase Console)
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+if (!firebase.apps.length && firebaseConfig.apiKey !== "YOUR_API_KEY") {
+  firebase.initializeApp(firebaseConfig);
+}
+const auth = firebase.apps.length ? firebase.auth() : null;
+const db = firebase.apps.length ? firebase.firestore() : null;
+
+let currentUser = null;
+let shopProfile = JSON.parse(localStorage.getItem('vyapar_shop_profile')) || {
+  shopName: "VYAPARFLOW MART",
+  address: "Azamgarh, UP - 276001",
+  phone: "",
+  upiId: "vyaparflow@okaxis"
+};
 let cart = [];
 let selectedCategoryId = 'All';
 let selectedCustomerId = customers[0]?.id || null;
