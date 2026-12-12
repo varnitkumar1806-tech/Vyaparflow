@@ -930,10 +930,36 @@ function onBarcodeScanned(decodedText) {
     showToast(`Saved & added ${newProd.name} to bill!`);
   }, 150);
 }
+function handleLooseWeightSelect() {
+  const selectVal = document.getElementById('looseWeightGrams').value;
+  const customBox = document.getElementById('customLooseWeightBox');
+  const kgInput = document.getElementById('customLooseKgInput');
+  const gramsInput = document.getElementById('customLooseGramsInput');
+
+  if (selectVal === 'custom') {
+    customBox.style.display = 'grid';
+    kgInput.focus();
+  } else {
+    customBox.style.display = 'none';
+    kgInput.value = '';
+    gramsInput.value = '';
+  }
+  previewLoosePrice();
+}
+
+function getSelectedLooseGrams() {
+  const selectVal = document.getElementById('looseWeightGrams').value;
+  if (selectVal === 'custom') {
+    const kg = parseFloat(document.getElementById('customLooseKgInput')?.value) || 0;
+    const g = parseFloat(document.getElementById('customLooseGramsInput')?.value) || 0;
+    return (kg * 1000) + g;
+  }
+  return parseFloat(selectVal) || 0;
+}
 
 function previewLoosePrice() {
   const rate = parseFloat(document.getElementById('looseRatePerKg').value) || 0;
-  const grams = parseFloat(document.getElementById('looseWeightGrams').value) || 0;
+  const grams = getSelectedLooseGrams();
   const total = (rate / 1000) * grams;
   document.getElementById('looseCalculatedPrice').innerText = `₹${total.toFixed(2)}`;
   return total;
@@ -941,15 +967,26 @@ function previewLoosePrice() {
 
 function addLooseItemToCart() {
   const name = document.getElementById('looseItemName').value.trim();
-  const grams = parseFloat(document.getElementById('looseWeightGrams').value) || 0;
+  const grams = getSelectedLooseGrams();
   const price = Math.round(previewLoosePrice() * 100) / 100;
 
-  if (!name || price <= 0) {
-    showToast("Please enter item name and valid rate per kg.");
+  if (!name || grams <= 0 || price <= 0) {
+    showToast("Please enter item name, rate per kg, and valid weight.");
     return;
   }
 
-  const weightLabel = grams >= 1000 ? `${grams / 1000} kg` : `${grams} g`;
+  // Format clean readable label like "1 kg 125 g" or "350 g"
+  const wholeKg = Math.floor(grams / 1000);
+  const remGrams = Math.round(grams % 1000);
+  let weightLabel = "";
+  if (wholeKg > 0 && remGrams > 0) {
+    weightLabel = `${wholeKg} kg ${remGrams} g`;
+  } else if (wholeKg > 0) {
+    weightLabel = `${wholeKg} kg`;
+  } else {
+    weightLabel = `${remGrams} g`;
+  }
+
   cart.push({
     id: `LOOSE-${Date.now()}`,
     name: `${name} (${weightLabel})`,
@@ -962,11 +999,20 @@ function addLooseItemToCart() {
 
   renderCart();
   closeModal('looseItemModal');
+
+  // Reset modal fields
   document.getElementById('looseItemName').value = '';
   document.getElementById('looseRatePerKg').value = '';
+  document.getElementById('looseWeightGrams').value = '500';
+  document.getElementById('customLooseWeightBox').style.display = 'none';
+  document.getElementById('customLooseKgInput').value = '';
+  document.getElementById('customLooseGramsInput').value = '';
   document.getElementById('looseCalculatedPrice').innerText = '₹0.00';
+
   showToast(`Added ${name} (${weightLabel}) to bill!`);
 }
+
+
 
 function calculateCashChange(overrideTotal) {
   const total = typeof overrideTotal === 'number'

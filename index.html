@@ -465,9 +465,9 @@
           <label>Rate per 1 Kg (₹)</label>
           <input type="number" id="looseRatePerKg" placeholder="e.g. 120" oninput="previewLoosePrice()">
         </div>
-        <div class="form-group">
+      <div class="form-group">
           <label>Select Weight</label>
-          <select id="looseWeightGrams" onchange="previewLoosePrice()">
+          <select id="looseWeightGrams" onchange="handleLooseWeightSelect()">
             <option value="100">100 g</option>
             <option value="250">250 g (1 Pav)</option>
             <option value="500" selected>500 g (Half Kg)</option>
@@ -475,7 +475,18 @@
             <option value="1000">1 Kg (1000 g)</option>
             <option value="2000">2 Kg</option>
             <option value="5000">5 Kg</option>
+            <option value="custom">Customise Weight (Enter grams)</option>
           </select>
+        </div>
+      </div>
+      <div class="form-row" id="customLooseWeightBox" style="display: none;">
+        <div class="form-group">
+          <label>Kg</label>
+          <input type="number" id="customLooseKgInput" placeholder="e.g. 1" min="0" oninput="previewLoosePrice()">
+        </div>
+        <div class="form-group">
+          <label>Grams (g)</label>
+          <input type="number" id="customLooseGramsInput" placeholder="e.g. 125" min="0" oninput="previewLoosePrice()">
         </div>
       </div>
       <div style="background: var(--primary-light); padding: 12px; border-radius: 8px; text-align: center; font-weight: 700; font-size: 1.1rem; color: var(--primary);">
