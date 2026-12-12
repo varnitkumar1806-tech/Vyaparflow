@@ -48,10 +48,24 @@ document.addEventListener('DOMContentLoaded', () => {
 if (typeof initRemoteScannerCheck === 'function') initRemoteScannerCheck();
 
 // Save State
+// Save State (LocalStorage + Cloud Firestore Sync when logged in)
 function saveState() {
   localStorage.setItem('vyapar_products', JSON.stringify(products));
   localStorage.setItem('vyapar_customers', JSON.stringify(customers));
   localStorage.setItem('vyapar_transactions', JSON.stringify(transactions));
+  localStorage.setItem('vyapar_barcode_map', JSON.stringify(barcodeMap));
+  localStorage.setItem('vyapar_shop_profile', JSON.stringify(shopProfile));
+
+  if (db && currentUser) {
+    db.collection('shops').doc(currentUser.uid).set({
+      shopProfile,
+      products,
+      customers,
+      transactions,
+      barcodeMap,
+      updatedAt: new Date().toISOString()
+    }, { merge: true }).catch(err => console.error("Cloud sync error:", err));
+  }
 }
 
 // Tab Switching
