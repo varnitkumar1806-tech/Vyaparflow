@@ -1294,3 +1294,165 @@ function exitMobileRemoteMode() {
   }
   window.location.href = window.location.origin + window.location.pathname;
 }
+// ----------------------------------------------------
+// FIREBASE AUTHENTICATION & CLOUD SYNC HANDLERS
+// ----------------------------------------------------
+function switchAuthMode(mode) {
+  const loginForm = document.getElementById('firebaseLoginForm');
+  const signupForm = document.getElementById('firebaseSignupForm');
+  const loginBtn = document.getElementById('tabLoginBtn');
+  const signupBtn = document.getElementById('tabSignupBtn');
+  document.getElementById('authErrorMsg').innerText = '';
+
+  if (mode === 'signup') {
+    loginForm.style.display = 'none';
+    signupForm.style.display = 'block';
+    signupBtn.className = 'btn btn-primary';
+    signupBtn.style.background = '';
+    loginBtn.className = 'btn btn-secondary';
+    loginBtn.style.background = 'transparent';
+  } else {
+    signupForm.style.display = 'none';
+    loginForm.style.display = 'block';
+    loginBtn.className = 'btn btn-primary';
+    loginBtn.style.background = '';
+    signupBtn.className = 'btn btn-secondary';
+    signupBtn.style.background = 'transparent';
+  }
+}
+
+async function handleFirebaseSignup(e) {
+  e.preventDefault();
+  if (!auth) {
+    document.getElementById('authErrorMsg').innerText = "Paste your Firebase Config keys in js/app.js first, or use Demo Mode.";
+    return;
+  }
+
+  const shopName = document.getElementById('signupShopName').value.trim();
+  const address = document.getElementById('signupShopAddress').value.trim();
+  const phone = document.getElementById('signupShopPhone').value.trim();
+  const upiId = document.getElementById('signupShopUpi').value.trim() || "vyaparflow@okaxis";
+  const email = document.getElementById('signupEmail').value.trim();
+  const password = document.getElementById('signupPassword').value;
+
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, password);
+    currentUser = cred.user;
+    shopProfile = { shopName, address, phone, upiId };
+    products = [...INITIAL_PRODUCTS];
+    customers = [...INITIAL_CUSTOMERS];
+    transactions = [];
+    barcodeMap = {};
+    saveState();
+    applyUserSessionUI(email);
+    showToast(`Welcome, ${shopName}!`);
+  } catch (err) {
+    document.getElementById('authErrorMsg').innerText = err.message;
+  }
+}
+
+async function handleFirebaseLogin(e) {
+  e.preventDefault();
+  if (!auth) {
+    document.getElementById('authErrorMsg').innerText = "Paste your Firebase Config keys in js/app.js first, or use Demo Mode.";
+    return;
+  }
+
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  try {
+    const cred = await auth.signInWithEmailAndPassword(email, password);
+    await loadCloudShopData(cred.user);
+  } catch (err) {
+    document.getElementById('authErrorMsg').innerText = err.message;
+  }
+}
+
+async function handleGoogleSignIn() {
+  if (!auth) {
+    document.getElementById('authErrorMsg').innerText = "Paste your Firebase Config keys in js/app.js first, or use Demo Mode.";
+    return;
+  }
+
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    const cred = await auth.signInWithPopup(provider);
+    await loadCloudShopData(cred.user);
+  } catch (err) {
+    document.getElementById('authErrorMsg').innerText = err.message;
+  }
+}
+
+async function loadCloudShopData(user) {
+  currentUser = user;
+  if (db) {
+    const doc = await db.collection('shops').doc(user.uid).get();
+    if (doc.exists) {
+      const data = doc.data();
+      if (data.shopProfile) shopProfile = data.shopProfile;
+      if (data.products) products = data.products;
+      if (data.customers) customers = data.customers;
+      if (data.transactions) transactions = data.transactions;
+      if (data.barcodeMap) barcodeMap = data.barcodeMap;
+    } else {
+      shopProfile.shopName = user.displayName ? `${user.displayName}'s Store` : "MY VYAPARFLOW MART";
+      saveState();
+    }
+  }
+  applyUserSessionUI(user.email);
+  showToast(`Logged in as ${shopProfile.shopName}`);
+}
+
+function enterDemoGuestMode() {
+  currentUser = null;
+  document.getElementById('authScreenOverlay').style.display = 'none';
+  document.getElementById('logoutBtn').style.display = 'inline-flex';
+  document.getElementById('authUserBadge').innerHTML = `<i class="fa-solid fa-user text-blue"></i> Demo Mode (Local)`;
+  showToast("Entered Offline Demo Mode");
+}
+
+function handleFirebaseLogout() {
+  if (auth && currentUser) {
+    auth.signOut();
+  }
+  currentUser = null;
+  document.getElementById('authScreenOverlay').style.display = 'flex';
+  document.getElementById('logoutBtn').style.display = 'none';
+  showToast("Logged out successfully");
+}
+
+function applyUserSessionUI(email) {
+  document.getElementById('authScreenOverlay').style.display = 'none';
+  document.getElementById('logoutBtn').style.display = 'inline-flex';
+  document.getElementById('navShopTitle').innerText = shopProfile.shopName || "VyaparFlow";
+  document.getElementById('navShopSubtitle').innerText = shopProfile.address || email;
+  document.getElementById('authUserBadge').innerHTML = `<i class="fa-solid fa-cloud-check text-green"></i> ${email}`;
+
+  // Refresh UI with loaded cloud data
+  selectedCustomerId = customers[0]?.id || null;
+  renderCategoryPills();
+  renderCatalog();
+  renderCart();
+  populateCartCustomerDropdown();
+  renderKhataCustomers();
+  renderSelectedCustomerLedger();
+  renderInventoryTable();
+  updateAnalytics();
+}
+
+// Keep user logged in across refreshes & allow wireless ?remote= phone link to bypass login screen
+if (auth) {
+  auth.onAuthStateChanged(async (user) => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('remote')) {
+      document.getElementById('authScreenOverlay').style.display = 'none';
+      return;
+    }
+    if (user) {
+      await loadCloudShopData(user);
+    } else {
+      document.getElementById('authScreenOverlay').style.display = 'flex';
+    }
+  });
+}
