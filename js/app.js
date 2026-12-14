@@ -1484,3 +1484,21 @@ function handleFirebaseLogout() {
   document.getElementById('logoutBtn').style.display = 'none';
 }
 
+// Add at the bottom of js/app.js
+function updateSyncIconStatus() {
+  const badge = document.getElementById('authUserBadge');
+  const icon = document.getElementById('syncStatusIcon');
+  if (!badge || !icon) return;
+
+  if (navigator.onLine) {
+    icon.style.color = '#16a34a'; // Green tick
+    badge.title = 'Cloud Sync Active';
+  } else {
+    icon.style.color = '#dc2626'; // Red tick
+    badge.title = 'Offline Mode (No Internet)';
+  }
+}
+
+window.addEventListener('online', updateSyncIconStatus);
+window.addEventListener('offline', updateSyncIconStatus);
+document.addEventListener('DOMContentLoaded', updateSyncIconStatus);
