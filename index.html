@@ -31,20 +31,17 @@
       </div>
     </div>
     
-    <div class="nav-actions">
-      <button class="btn btn-voice" id="voiceAssistantBtn" onclick="openVoiceModal()">
-        <i class="fa-solid fa-microphone"></i> Quick Voice Entry
-      </button>
-      <button class="btn btn-primary" id="remoteScannerBtn" onclick="openRemoteConnectModal()" style="border-radius: 20px;">
-        <i class="fa-solid fa-mobile-screen-button"></i> <span id="remoteBtnLabel">Connect Phone</span>
-      </button>
+   <div class="nav-actions" style="margin-right: auto; margin-left: 24px;">
       <div class="store-badge" id="authUserBadge">
         <i class="fa-solid fa-circle-check text-green"></i> Cloud Sync Ready
       </div>
-      <button class="btn btn-danger btn-sm" id="logoutBtn" onclick="handleFirebaseLogout()" style="display: none;">
-        <i class="fa-solid fa-right-from-bracket"></i> Logout
+      <button class="btn btn-primary" id="remoteScannerBtn" onclick="openRemoteConnectModal()" style="border-radius: 20px;">
+        <i class="fa-solid fa-mobile-screen-button"></i> <span id="remoteBtnLabel">Connect Phone</span>
       </button>
-    </div>
+      <button class="btn btn-voice" id="voiceAssistantBtn" onclick="openVoiceModal()">
+        <i class="fa-solid fa-microphone"></i> Quick Voice Entry
+      </button>
+    </div> 
   </header> 
 
   <!-- Main App Container -->
