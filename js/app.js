@@ -1105,6 +1105,9 @@ let hostPeer = null;
 let hostPeerId = null;
 let remoteConn = null;
 let mobileQrScanner = null;
+let mobileCameraFacing = "environment";
+let lastMobileCode = "";
+let lastMobileTime = 0;
 
 // 1. Check on page load if this device opened a ?remote=SESSION_ID link
 function initRemoteScannerCheck() {
@@ -1118,13 +1121,12 @@ function initRemoteScannerCheck() {
 // 2. LAPTOP (HOST): Generate QR Code & Listen for Phone Scans
 function openRemoteConnectModal() {
   if (window.location.protocol === 'file:') {
-    showToast("Upload folder to Netlify Drop (HTTPS) first so your phone can open the QR link!");
+    showToast("Upload folder to Netlify Drop / GitHub Pages (HTTPS) first!");
     return;
   }
 
   openModal('remoteConnectModal');
-
-  // Reuse existing session if already initialized
+  
   if (hostPeer && hostPeerId) return;
 
   const randomCode = 'VF-' + Math.floor(100000 + Math.random() * 900000);
@@ -1182,7 +1184,7 @@ function handleRemoteBarcodeFromPhone(rawCode, conn) {
     return;
   }
 
-  // If unknown barcode is scanned from phone, prompt on laptop to save it once
+
   const prodName = prompt(`New Barcode (${cleanCode}) scanned from Phone!\nEnter Product Name:`);
   if (!prodName || !prodName.trim()) {
     if (conn && conn.open) conn.send({ type: 'ACK', status: 'CANCELLED', code: cleanCode });
@@ -1217,18 +1219,19 @@ function handleRemoteBarcodeFromPhone(rawCode, conn) {
   }
 }
 
-let mobileCameraFacing = "environment";
-let lastMobileCode = "";
-let lastMobileTime = 0;
+
 
 // 3. PHONE / TABLET (CLIENT): Connect Peer & Enable Camera Scanner
-function startMobileRemoteClient(targetHostId) { 
+function startMobileRemoteClient(targetHostId) {
   const authOverlay = document.getElementById('authScreenOverlay');
   if (authOverlay) authOverlay.style.display = 'none';
 
   const overlay = document.getElementById('mobileRemoteOverlay');
   const badge = document.getElementById('mobileSyncBadge');
-  overlay.style.display = 'flex';
+  if (overlay) {
+    overlay.style.display = 'flex';
+    overlay.style.zIndex = '99999';
+  }
 
   const clientPeer = new Peer();
   clientPeer.on('open', () => {
@@ -1250,10 +1253,8 @@ function startMobileRemoteClient(targetHostId) {
       badge.innerText = "Disconnected from Laptop";
       badge.style.color = "#f87171";
     });
+  
   });
-
-  // Attempt automatic camera start, with manual tap button ready as fallback
-  startMobileCameraScanner();
 }
 
 function startMobileCameraScanner() {
@@ -1262,13 +1263,11 @@ function startMobileCameraScanner() {
   const readerEl = document.getElementById("mobileBarcodeReader");
 
   if (typeof Html5Qrcode === "undefined") {
-    badge.innerText = "Scanner library failed to load. Check internet.";
-    badge.style.color = "#f87171";
+    alert("Scanner library still loading. Check internet and tap again.");
     return;
   }
 
-  // Stop any existing camera stream cleanly before starting
-  const startStream = () => {
+  const launchCamera = () => {
     readerEl.innerHTML = "";
     mobileQrScanner = new Html5Qrcode("mobileBarcodeReader");
     mobileQrScanner.start(
@@ -1286,24 +1285,16 @@ function startMobileCameraScanner() {
           remoteConn.send({ type: 'SCAN_BARCODE', code });
           document.getElementById('mobileSentLog').innerText = `Sent barcode: ${code}...`;
         } else {
-          alert("Not connected to laptop! Please re-scan the pairing QR.");
+          alert("Not connected to laptop! Re-scan the pairing QR.");
         }
       }
     ).then(() => {
       if (camBtn) {
-        camBtn.innerHTML = `<i class="fa-solid fa-circle-dot"></i> Camera Active (Point at Barcode)`;
+        camBtn.innerHTML = `<i class="fa-solid fa-circle-dot"></i> Camera Active (Scan Now)`;
         camBtn.className = "btn btn-success";
       }
     }).catch((err) => {
-      console.error("Mobile camera error:", err);
-      readerEl.innerHTML = `<div style="padding: 20px; text-align: center; color: #facc15; font-size: 0.9rem;">
-        Tap <strong>"Start Camera Scan"</strong> below and allow Camera permission.<br>
-        <small style="color: #94a3b8;">(Requires HTTPS link, not local file)</small>
-      </div>`;
-      if (camBtn) {
-        camBtn.innerHTML = `<i class="fa-solid fa-camera"></i> Tap to Start Camera Scan`;
-        camBtn.className = "btn btn-primary";
-      }
+      alert("Camera error: " + err + "\nMake sure you opened an HTTPS link and allowed Camera permission.");
     });
   };
 
@@ -1311,13 +1302,13 @@ function startMobileCameraScanner() {
     mobileQrScanner.stop().then(() => {
       mobileQrScanner.clear();
       mobileQrScanner = null;
-      startStream();
+      launchCamera();
     }).catch(() => {
       mobileQrScanner = null;
-      startStream();
+      launchCamera();
     });
   } else {
-    startStream();
+    launchCamera();
   }
 }
 
@@ -1329,14 +1320,17 @@ function switchMobileCamera() {
 function sendManualRemoteBarcode() {
   const input = document.getElementById('mobileManualCodeInput');
   const code = input.value.trim();
-  if (!code) return;
+  if (!code) {
+    alert("Please type a barcode or item ID (like P101) first.");
+    return;
+  }
   if (remoteConn && remoteConn.open) {
     playScanBeep();
     remoteConn.send({ type: 'SCAN_BARCODE', code });
     document.getElementById('mobileSentLog').innerText = `Sent: ${code}...`;
     input.value = '';
   } else {
-    alert("Not connected to laptop.");
+    alert("Not connected to laptop! Re-scan the QR code on your laptop.");
   }
 }
 
@@ -1346,165 +1340,4 @@ function exitMobileRemoteMode() {
   }
   window.location.href = window.location.origin + window.location.pathname;
 }
-// ----------------------------------------------------
-// FIREBASE AUTHENTICATION & CLOUD SYNC HANDLERS
-// ----------------------------------------------------
-function switchAuthMode(mode) {
-  const loginForm = document.getElementById('firebaseLoginForm');
-  const signupForm = document.getElementById('firebaseSignupForm');
-  const loginBtn = document.getElementById('tabLoginBtn');
-  const signupBtn = document.getElementById('tabSignupBtn');
-  document.getElementById('authErrorMsg').innerText = '';
 
-  if (mode === 'signup') {
-    loginForm.style.display = 'none';
-    signupForm.style.display = 'block';
-    signupBtn.className = 'btn btn-primary';
-    signupBtn.style.background = '';
-    loginBtn.className = 'btn btn-secondary';
-    loginBtn.style.background = 'transparent';
-  } else {
-    signupForm.style.display = 'none';
-    loginForm.style.display = 'block';
-    loginBtn.className = 'btn btn-primary';
-    loginBtn.style.background = '';
-    signupBtn.className = 'btn btn-secondary';
-    signupBtn.style.background = 'transparent';
-  }
-}
-
-async function handleFirebaseSignup(e) {
-  e.preventDefault();
-  if (!auth) {
-    document.getElementById('authErrorMsg').innerText = "Paste your Firebase Config keys in js/app.js first, or use Demo Mode.";
-    return;
-  }
-
-  const shopName = document.getElementById('signupShopName').value.trim();
-  const address = document.getElementById('signupShopAddress').value.trim();
-  const phone = document.getElementById('signupShopPhone').value.trim();
-  const upiId = document.getElementById('signupShopUpi').value.trim() || "vyaparflow@okaxis";
-  const email = document.getElementById('signupEmail').value.trim();
-  const password = document.getElementById('signupPassword').value;
-
-  try {
-    const cred = await auth.createUserWithEmailAndPassword(email, password);
-    currentUser = cred.user;
-    shopProfile = { shopName, address, phone, upiId };
-    products = [...INITIAL_PRODUCTS];
-    customers = [...INITIAL_CUSTOMERS];
-    transactions = [];
-    barcodeMap = {};
-    saveState();
-    applyUserSessionUI(email);
-    showToast(`Welcome, ${shopName}!`);
-  } catch (err) {
-    document.getElementById('authErrorMsg').innerText = err.message;
-  }
-}
-
-async function handleFirebaseLogin(e) {
-  e.preventDefault();
-  if (!auth) {
-    document.getElementById('authErrorMsg').innerText = "Paste your Firebase Config keys in js/app.js first, or use Demo Mode.";
-    return;
-  }
-
-  const email = document.getElementById('loginEmail').value.trim();
-  const password = document.getElementById('loginPassword').value;
-
-  try {
-    const cred = await auth.signInWithEmailAndPassword(email, password);
-    await loadCloudShopData(cred.user);
-  } catch (err) {
-    document.getElementById('authErrorMsg').innerText = err.message;
-  }
-}
-
-async function handleGoogleSignIn() {
-  if (!auth) {
-    document.getElementById('authErrorMsg').innerText = "Paste your Firebase Config keys in js/app.js first, or use Demo Mode.";
-    return;
-  }
-
-  try {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    const cred = await auth.signInWithPopup(provider);
-    await loadCloudShopData(cred.user);
-  } catch (err) {
-    document.getElementById('authErrorMsg').innerText = err.message;
-  }
-}
-
-async function loadCloudShopData(user) {
-  currentUser = user;
-  if (db) {
-    const doc = await db.collection('shops').doc(user.uid).get();
-    if (doc.exists) {
-      const data = doc.data();
-      if (data.shopProfile) shopProfile = data.shopProfile;
-      if (data.products) products = data.products;
-      if (data.customers) customers = data.customers;
-      if (data.transactions) transactions = data.transactions;
-      if (data.barcodeMap) barcodeMap = data.barcodeMap;
-    } else {
-      shopProfile.shopName = user.displayName ? `${user.displayName}'s Store` : "MY VYAPARFLOW MART";
-      saveState();
-    }
-  }
-  applyUserSessionUI(user.email);
-  showToast(`Logged in as ${shopProfile.shopName}`);
-}
-
-function enterDemoGuestMode() {
-  currentUser = null;
-  document.getElementById('authScreenOverlay').style.display = 'none';
-  document.getElementById('logoutBtn').style.display = 'inline-flex';
-  document.getElementById('authUserBadge').innerHTML = `<i class="fa-solid fa-user text-blue"></i> Demo Mode (Local)`;
-  showToast("Entered Offline Demo Mode");
-}
-
-function handleFirebaseLogout() {
-  if (auth && currentUser) {
-    auth.signOut();
-  }
-  currentUser = null;
-  document.getElementById('authScreenOverlay').style.display = 'flex';
-  document.getElementById('logoutBtn').style.display = 'none';
-  showToast("Logged out successfully");
-}
-
-function applyUserSessionUI(email) {
-  document.getElementById('authScreenOverlay').style.display = 'none';
-  document.getElementById('logoutBtn').style.display = 'inline-flex';
-  document.getElementById('navShopTitle').innerText = shopProfile.shopName || "VyaparFlow";
-  document.getElementById('navShopSubtitle').innerText = shopProfile.address || email;
-  document.getElementById('authUserBadge').innerHTML = `<i class="fa-solid fa-cloud-check text-green"></i> ${email}`;
-
-  // Refresh UI with loaded cloud data
-  selectedCustomerId = customers[0]?.id || null;
-  renderCategoryPills();
-  renderCatalog();
-  renderCart();
-  populateCartCustomerDropdown();
-  renderKhataCustomers();
-  renderSelectedCustomerLedger();
-  renderInventoryTable();
-  updateAnalytics();
-}
-
-// Keep user logged in across refreshes & allow wireless ?remote= phone link to bypass login screen
-if (auth) {
-  auth.onAuthStateChanged(async (user) => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('remote')) {
-      document.getElementById('authScreenOverlay').style.display = 'none';
-      return;
-    }
-    if (user) {
-      await loadCloudShopData(user);
-    } else {
-      document.getElementById('authScreenOverlay').style.display = 'flex';
-    }
-  });
-}
