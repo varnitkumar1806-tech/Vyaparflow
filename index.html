@@ -22,7 +22,7 @@
 <body>
 
   <!-- Top Navigation Bar -->
-  <header class="navbar">
+<header class="navbar" style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
     <div class="nav-brand">
       <i class="fa-solid fa-store brand-icon"></i>
       <div>
@@ -30,8 +30,8 @@
         <span class="subtitle" id="navShopSubtitle">Smart Retail Ledger & POS System</span>
       </div>
     </div>
-    
-   <div class="nav-actions" style="margin-left: auto; display: flex; align-items: center; gap: 12px;">
+
+    <div class="nav-actions" style="display: flex; align-items: center; gap: 12px;">
       <button class="btn btn-primary" id="remoteScannerBtn" onclick="openRemoteConnectModal()" style="border-radius: 20px;">
         <i class="fa-solid fa-mobile-screen-button"></i> <span id="remoteBtnLabel">Connect Phone</span>
       </button>
@@ -42,7 +42,7 @@
         <i id="syncStatusIcon" class="fa-solid fa-circle-check" style="color: #16a34a; font-size: 1.25rem;"></i>
       </div>
     </div>
-  </header> 
+  </header>
 
   <!-- Main App Container -->
   <div class="app-layout">
