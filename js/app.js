@@ -1374,4 +1374,112 @@ function exitMobileRemoteMode() {
   }
   window.location.href = window.location.origin + window.location.pathname;
 }
+function exitMobileRemoteMode() {
+  if (mobileQrScanner) {
+    mobileQrScanner.stop().catch(() => {});
+  }
+  window.location.href = window.location.origin + window.location.pathname;
+}
+
+// ----------------------------------------------------
+// AUTHENTICATION & DEMO GUEST MODE HANDLERS
+// ----------------------------------------------------
+function switchAuthMode(mode) {
+  const loginForm = document.getElementById('firebaseLoginForm');
+  const signupForm = document.getElementById('firebaseSignupForm');
+  const loginTab = document.getElementById('tabLoginBtn');
+  const signupTab = document.getElementById('tabSignupBtn');
+
+  if (mode === 'login') {
+    loginForm.style.display = 'block';
+    signupForm.style.display = 'none';
+    loginTab.className = 'btn btn-primary';
+    signupTab.className = 'btn btn-secondary';
+    signupTab.style.background = 'transparent';
+  } else {
+    loginForm.style.display = 'none';
+    signupForm.style.display = 'block';
+    signupTab.className = 'btn btn-primary';
+    signupTab.style.background = '';
+    loginTab.className = 'btn btn-secondary';
+    loginTab.style.background = 'transparent';
+  }
+}
+
+function enterDemoGuestMode() {
+  const overlay = document.getElementById('authScreenOverlay');
+  if (overlay) overlay.style.display = 'none';
+  document.getElementById('authUserBadge').innerHTML =
+    '<i class="fa-solid fa-circle-check text-green"></i> Offline Demo Mode';
+  document.getElementById('logoutBtn').style.display = 'inline-flex';
+  showToast('Entered Offline Demo Mode');
+}
+
+function handleFirebaseLogin(e) {
+  e.preventDefault();
+  if (!auth) {
+    document.getElementById('authErrorMsg').innerText =
+      'Firebase keys not configured yet. Use "Try Offline Demo Mode" below.';
+    return;
+  }
+  const email = document.getElementById('loginEmail').value;
+  const pass = document.getElementById('loginPassword').value;
+  auth.signInWithEmailAndPassword(email, pass)
+    .then(() => {
+      document.getElementById('authScreenOverlay').style.display = 'none';
+      document.getElementById('logoutBtn').style.display = 'inline-flex';
+    })
+    .catch(err => {
+      document.getElementById('authErrorMsg').innerText = err.message;
+    });
+}
+
+function handleFirebaseSignup(e) {
+  e.preventDefault();
+  if (!auth) {
+    document.getElementById('authErrorMsg').innerText =
+      'Firebase keys not configured yet. Use "Try Offline Demo Mode" below.';
+    return;
+  }
+  const email = document.getElementById('signupEmail').value;
+  const pass = document.getElementById('signupPassword').value;
+  shopProfile = {
+    shopName: document.getElementById('signupShopName').value.trim(),
+    address: document.getElementById('signupShopAddress').value.trim(),
+    phone: document.getElementById('signupShopPhone').value.trim(),
+    upiId: document.getElementById('signupShopUpi').value.trim() || 'vyaparflow@okaxis'
+  };
+  auth.createUserWithEmailAndPassword(email, pass)
+    .then(() => {
+      saveState();
+      document.getElementById('authScreenOverlay').style.display = 'none';
+      document.getElementById('logoutBtn').style.display = 'inline-flex';
+    })
+    .catch(err => {
+      document.getElementById('authErrorMsg').innerText = err.message;
+    });
+}
+
+function handleGoogleSignIn() {
+  if (!auth) {
+    document.getElementById('authErrorMsg').innerText =
+      'Firebase keys not configured yet. Use "Try Offline Demo Mode" below.';
+    return;
+  }
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider)
+    .then(() => {
+      document.getElementById('authScreenOverlay').style.display = 'none';
+      document.getElementById('logoutBtn').style.display = 'inline-flex';
+    })
+    .catch(err => {
+      document.getElementById('authErrorMsg').innerText = err.message;
+    });
+}
+
+function handleFirebaseLogout() {
+  if (auth && auth.currentUser) auth.signOut();
+  document.getElementById('authScreenOverlay').style.display = 'flex';
+  document.getElementById('logoutBtn').style.display = 'none';
+}
 
