@@ -1484,7 +1484,7 @@ function handleFirebaseLogout() {
   document.getElementById('logoutBtn').style.display = 'none';
 }
 
-// Add at the bottom of js/app.js
+
 function updateSyncIconStatus() {
   const badge = document.getElementById('authUserBadge');
   const icon = document.getElementById('syncStatusIcon');
