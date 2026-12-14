@@ -1184,15 +1184,23 @@ function handleRemoteBarcodeFromPhone(rawCode, conn) {
     return;
   }
 
-
-  const prodName = prompt(`New Barcode (${cleanCode}) scanned from Phone!\nEnter Product Name:`);
+  // New barcode: prompt on laptop for Name, Selling Price, and Opening Stock
+  const prodName = prompt(`New Barcode (${cleanCode}) scanned from Phone!\n1/3. Enter Product Name:`);
   if (!prodName || !prodName.trim()) {
     if (conn && conn.open) conn.send({ type: 'ACK', status: 'CANCELLED', code: cleanCode });
     return;
   }
 
-  const prodPrice = parseFloat(prompt(`Enter Selling Price (₹) for ${prodName.trim()}:`));
-  if (isNaN(prodPrice) || prodPrice <= 0) return;
+  const prodPrice = parseFloat(prompt(`2/3. Enter Selling Price (₹) for ${prodName.trim()}:`));
+  if (isNaN(prodPrice) || prodPrice <= 0) {
+    showToast("Invalid price. Item not added.");
+    if (conn && conn.open) conn.send({ type: 'ACK', status: 'CANCELLED', code: cleanCode });
+    return;
+  }
+
+  const stockInput = prompt(`3/3. Enter Available Stock Quantity for ${prodName.trim()}:`, "50");
+  const prodStock = parseInt(stockInput, 10);
+  const finalStock = (!isNaN(prodStock) && prodStock >= 1) ? prodStock : 50;
 
   const newProd = {
     id: `P${Math.floor(100 + Math.random() * 900)}`,
@@ -1201,7 +1209,7 @@ function handleRemoteBarcodeFromPhone(rawCode, conn) {
     category: "Scanned Items",
     unit: "1 pc",
     price: prodPrice,
-    stock: 50
+    stock: finalStock
   };
 
   products.push(newProd);
@@ -1212,16 +1220,14 @@ function handleRemoteBarcodeFromPhone(rawCode, conn) {
   renderCatalog();
   renderInventoryTable();
   addToCart(newProd.id);
-  showToast(`Saved & Added: ${newProd.name}`);
+  showToast(`Saved (${finalStock} in stock) & Added: ${newProd.name}`);
 
   if (conn && conn.open) {
     conn.send({ type: 'ACK', status: 'ADDED', name: newProd.name, price: newProd.price });
   }
 }
 
-
-
-// 3. PHONE / TABLET (CLIENT): Connect Peer & Enable Camera Scanner
+// 3. PHONE / TABLET (CLIENT): Connect Peer & Enable Auto-Send Camera Scanner
 function startMobileRemoteClient(targetHostId) {
   const authOverlay = document.getElementById('authScreenOverlay');
   if (authOverlay) authOverlay.style.display = 'none';
@@ -1243,9 +1249,14 @@ function startMobileRemoteClient(targetHostId) {
     });
 
     remoteConn.on('data', (reply) => {
-      if (reply && reply.type === 'ACK' && reply.status === 'ADDED') {
-        document.getElementById('mobileSentLog').innerHTML =
-          `Added: <strong>${reply.name}</strong> (₹${reply.price})<br><small style="color:#94a3b8;">Ready for next item...</small>`;
+      if (reply && reply.type === 'ACK') {
+        if (reply.status === 'ADDED') {
+          document.getElementById('mobileSentLog').innerHTML =
+            `Added to Bill: <strong>${reply.name}</strong> (₹${reply.price})<br><small style="color:#94a3b8;">Ready to scan next item...</small>`;
+        } else if (reply.status === 'CANCELLED') {
+          document.getElementById('mobileSentLog').innerHTML =
+            `<span style="color:#facc15;">New item entry cancelled on laptop (${reply.code}).</span>`;
+        }
       }
     });
 
@@ -1253,12 +1264,12 @@ function startMobileRemoteClient(targetHostId) {
       badge.innerText = "Disconnected from Laptop";
       badge.style.color = "#f87171";
     });
-  
+ 
   });
 }
 
 function startMobileCameraScanner() {
-  const badge = document.getElementById('mobileSyncBadge');
+ 
   const camBtn = document.getElementById('startMobileCamBtn');
   const readerEl = document.getElementById("mobileBarcodeReader");
 
@@ -1272,25 +1283,48 @@ function startMobileCameraScanner() {
     mobileQrScanner = new Html5Qrcode("mobileBarcodeReader");
     mobileQrScanner.start(
       { facingMode: mobileCameraFacing },
-      { fps: 10, qrbox: { width: 240, height: 150 } },
+      {
+        fps: 12,
+        qrbox: { width: 250, height: 150 },
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ]
+      },
       (decodedText) => {
         const code = String(decodedText).trim();
         const now = Date.now();
-        if (!code || (code === lastMobileCode && now - lastMobileTime < 2000)) return;
+        // Prevent duplicate trigger for 2.2 seconds on the same barcode
+        if (!code || (code === lastMobileCode && now - lastMobileTime < 2200)) return;
         lastMobileCode = code;
         lastMobileTime = now;
 
         playScanBeep();
+
+        // 1. Autofill the barcode input box on the phone so user sees the scanned number
+        const manualInput = document.getElementById('mobileManualCodeInput');
+        if (manualInput) {
+          manualInput.value = code;
+        }
+
+        // 2. Auto-send immediately to the connected laptop POS
         if (remoteConn && remoteConn.open) {
           remoteConn.send({ type: 'SCAN_BARCODE', code });
-          document.getElementById('mobileSentLog').innerText = `Sent barcode: ${code}...`;
+          document.getElementById('mobileSentLog').innerHTML =
+            `Auto-sent barcode: <strong>${code}</strong>...`;
         } else {
-          alert("Not connected to laptop! Re-scan the pairing QR.");
+          document.getElementById('mobileSentLog').innerHTML =
+            `<span style="color:#f87171;">Scanned ${code}, but laptop is disconnected.</span>`;
         }
       }
     ).then(() => {
       if (camBtn) {
-        camBtn.innerHTML = `<i class="fa-solid fa-circle-dot"></i> Camera Active (Scan Now)`;
+        camBtn.innerHTML = `<i class="fa-solid fa-circle-dot"></i> Camera Active (Auto-Sending Scans)`;
         camBtn.className = "btn btn-success";
       }
     }).catch((err) => {
