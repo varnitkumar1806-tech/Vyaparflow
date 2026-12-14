@@ -8,12 +8,13 @@ let barcodeMap = JSON.parse(localStorage.getItem('vyapar_barcode_map')) || {};
 let lastInvoiceData = null;
 // Firebase Configuration (Paste your keys from Firebase Console)
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyCfUR6OXxgLRw3V1Dpb_yaCx51Ioj8is9Y",
+  authDomain: "vyaparflow-cc816.firebaseapp.com",
+  projectId: "vyaparflow-cc816",
+  storageBucket: "vyaparflow-cc816.firebasestorage.app",
+  messagingSenderId: "32895913272",
+  appId: "1:32895913272:web:e5358efb6255abcc5d85cd",
+  measurementId: "G-FVMXJJVLHV"
 };
 
 if (!firebase.apps.length && firebaseConfig.apiKey !== "YOUR_API_KEY") {
