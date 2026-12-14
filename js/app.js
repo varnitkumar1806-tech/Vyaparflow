@@ -1502,3 +1502,51 @@ function updateSyncIconStatus() {
 window.addEventListener('online', updateSyncIconStatus);
 window.addEventListener('offline', updateSyncIconStatus);
 document.addEventListener('DOMContentLoaded', updateSyncIconStatus);
+// ==========================================
+// SHOP PROFILE MODAL HANDLER
+// ==========================================
+function openShopProfileModal() {
+  // 1. Grab shop title currently displayed in navbar
+  const shopNameEl = document.getElementById('navShopTitle');
+  const shopName = shopNameEl ? shopNameEl.textContent.trim() : 'VyaparFlow Store';
+
+  // 2. Generate 2-letter initials for the avatar circle (e.g. "Kumar Kirana" -> "KK")
+  const words = shopName.split(' ').filter(Boolean);
+  const initials = words.length >= 2
+    ? (words[0][0] + words[1][0]).toUpperCase()
+    : shopName.slice(0, 2).toUpperCase();
+
+  document.getElementById('profileAvatarInitials').textContent = initials || 'VF';
+  document.getElementById('profileShopNameDisplay').textContent = shopName;
+
+  // 3. Read Firebase Auth user & saved shop profile (from localStorage or global shopProfile if present)
+  const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+  const savedProfile = JSON.parse(localStorage.getItem('vyaparflow_shop_profile') || '{}');
+  const activeProfile = (typeof currentShopProfile !== 'undefined' && currentShopProfile) ? currentShopProfile : savedProfile;
+
+  const badgeEl = document.getElementById('profileAccountBadge');
+  const emailEl = document.getElementById('profileEmailDisplay');
+
+  if (user) {
+    emailEl.textContent = user.email || 'Authenticated User';
+    badgeEl.textContent = 'Cloud Account Active';
+    badgeEl.style.background = '#dcfce7';
+    badgeEl.style.color = '#166534';
+  } else {
+    emailEl.textContent = 'Offline Demo Mode';
+    badgeEl.textContent = 'Local Guest Session';
+    badgeEl.style.background = '#fef3c7';
+    badgeEl.style.color = '#92400e';
+  }
+
+  document.getElementById('profileAddressDisplay').textContent = activeProfile.address || activeProfile.shopAddress || 'Local Store';
+  document.getElementById('profilePhoneDisplay').textContent = activeProfile.phone || activeProfile.shopPhone || 'Not Provided';
+  document.getElementById('profileUpiDisplay').textContent = activeProfile.upi || activeProfile.shopUpi || 'Not Configured';
+
+  // 4. Open modal using your existing openModal helper
+  if (typeof openModal === 'function') {
+    openModal('shopProfileModal');
+  } else {
+    document.getElementById('shopProfileModal').style.display = 'flex';
+  }
+}
