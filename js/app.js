@@ -1217,8 +1217,15 @@ function handleRemoteBarcodeFromPhone(rawCode, conn) {
   }
 }
 
-// 3. PHONE / TABLET (CLIENT): Open Camera & Stream Scans to Laptop
-function startMobileRemoteClient(targetHostId) {
+let mobileCameraFacing = "environment";
+let lastMobileCode = "";
+let lastMobileTime = 0;
+
+// 3. PHONE / TABLET (CLIENT): Connect Peer & Enable Camera Scanner
+function startMobileRemoteClient(targetHostId) { 
+  const authOverlay = document.getElementById('authScreenOverlay');
+  if (authOverlay) authOverlay.style.display = 'none';
+
   const overlay = document.getElementById('mobileRemoteOverlay');
   const badge = document.getElementById('mobileSyncBadge');
   overlay.style.display = 'flex';
@@ -1245,33 +1252,78 @@ function startMobileRemoteClient(targetHostId) {
     });
   });
 
-  // Start rear camera scanner on phone
-  let lastMobileCode = "";
-  let lastMobileTime = 0;
+  // Attempt automatic camera start, with manual tap button ready as fallback
+  startMobileCameraScanner();
+}
 
-  mobileQrScanner = new Html5Qrcode("mobileBarcodeReader");
-  mobileQrScanner.start(
-    { facingMode: "environment" },
-    { fps: 10, qrbox: { width: 250, height: 150 } },
-    (decodedText) => {
-      const code = String(decodedText).trim();
-      const now = Date.now();
-      if (!code || (code === lastMobileCode && now - lastMobileTime < 2000)) return;
-      lastMobileCode = code;
-      lastMobileTime = now;
+function startMobileCameraScanner() {
+  const badge = document.getElementById('mobileSyncBadge');
+  const camBtn = document.getElementById('startMobileCamBtn');
+  const readerEl = document.getElementById("mobileBarcodeReader");
 
-      playScanBeep();
-      if (remoteConn && remoteConn.open) {
-        remoteConn.send({ type: 'SCAN_BARCODE', code });
-        document.getElementById('mobileSentLog').innerText = `Sent barcode: ${code}...`;
-      } else {
-        alert("Not connected to laptop! Please re-scan the pairing QR.");
-      }
-    }
-  ).catch(() => {
-    badge.innerText = "Camera blocked (Use manual box below or HTTPS)";
+  if (typeof Html5Qrcode === "undefined") {
+    badge.innerText = "Scanner library failed to load. Check internet.";
     badge.style.color = "#f87171";
-  });
+    return;
+  }
+
+  // Stop any existing camera stream cleanly before starting
+  const startStream = () => {
+    readerEl.innerHTML = "";
+    mobileQrScanner = new Html5Qrcode("mobileBarcodeReader");
+    mobileQrScanner.start(
+      { facingMode: mobileCameraFacing },
+      { fps: 10, qrbox: { width: 240, height: 150 } },
+      (decodedText) => {
+        const code = String(decodedText).trim();
+        const now = Date.now();
+        if (!code || (code === lastMobileCode && now - lastMobileTime < 2000)) return;
+        lastMobileCode = code;
+        lastMobileTime = now;
+
+        playScanBeep();
+        if (remoteConn && remoteConn.open) {
+          remoteConn.send({ type: 'SCAN_BARCODE', code });
+          document.getElementById('mobileSentLog').innerText = `Sent barcode: ${code}...`;
+        } else {
+          alert("Not connected to laptop! Please re-scan the pairing QR.");
+        }
+      }
+    ).then(() => {
+      if (camBtn) {
+        camBtn.innerHTML = `<i class="fa-solid fa-circle-dot"></i> Camera Active (Point at Barcode)`;
+        camBtn.className = "btn btn-success";
+      }
+    }).catch((err) => {
+      console.error("Mobile camera error:", err);
+      readerEl.innerHTML = `<div style="padding: 20px; text-align: center; color: #facc15; font-size: 0.9rem;">
+        Tap <strong>"Start Camera Scan"</strong> below and allow Camera permission.<br>
+        <small style="color: #94a3b8;">(Requires HTTPS link, not local file)</small>
+      </div>`;
+      if (camBtn) {
+        camBtn.innerHTML = `<i class="fa-solid fa-camera"></i> Tap to Start Camera Scan`;
+        camBtn.className = "btn btn-primary";
+      }
+    });
+  };
+
+  if (mobileQrScanner) {
+    mobileQrScanner.stop().then(() => {
+      mobileQrScanner.clear();
+      mobileQrScanner = null;
+      startStream();
+    }).catch(() => {
+      mobileQrScanner = null;
+      startStream();
+    });
+  } else {
+    startStream();
+  }
+}
+
+function switchMobileCamera() {
+  mobileCameraFacing = mobileCameraFacing === "environment" ? "user" : "environment";
+  startMobileCameraScanner();
 }
 
 function sendManualRemoteBarcode() {
