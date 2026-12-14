@@ -537,48 +537,90 @@
       </div>
     </div>
   </div>
- <!-- Shop Profile & Account Modal -->
+-- UPDATED SHOP PROFILE MODAL -->
   <div class="modal" id="shopProfileModal">
-    <div class="modal-content" style="max-width: 420px;">
+    <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
         <h3><i class="fa-solid fa-store text-blue"></i> Shop Profile</h3>
         <span class="close-btn" onclick="closeModal('shopProfileModal')">&times;</span>
       </div>
 
+      <!-- Updatable Profile Picture + User Name -->
       <div style="text-align: center; padding: 14px 0; border-bottom: 1px solid var(--border);">
-        <div id="profileAvatarInitials" style="width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; justify-content: center;">
-          VF
+        <div onclick="document.getElementById('profilePhotoInput').click()" title="Click to upload profile picture" style="position: relative; width: 76px; height: 76px; margin: 0 auto 10px; cursor: pointer;">
+          <div id="profileAvatarFallback" style="width: 76px; height: 76px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 3px solid var(--primary-light);">
+            U
+          </div>
+          <img id="profileAvatarImg" src="" alt="Profile" style="display: none; width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid var(--primary);">
+          <span style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #0f172a; color: #fff; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; border: 2px solid #fff;">
+            <i class="fa-solid fa-camera"></i>
+          </span>
         </div>
-        <h3 id="profileShopNameDisplay" style="margin: 0; font-size: 1.2rem;">VyaparFlow Store</h3>
-        <span id="profileAccountBadge" style="display: inline-block; margin-top: 4px; font-size: 0.78rem; padding: 2px 10px; border-radius: 12px; background: #dcfce7; color: #166534; font-weight: 600;">
+        <input type="file" id="profilePhotoInput" accept="image/*" style="display: none;" onchange="handleProfilePhotoUpload(event)">
+
+        <!-- User Name Display / Edit -->
+        <h3 id="profileUserNameDisplay" style="margin: 0; font-size: 1.2rem;">User</h3>
+        <input type="text" id="profileUserNameInput" placeholder="Enter Your Name" style="display: none; margin: 6px auto 0; max-width: 240px; text-align: center; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-weight: 600;">
+
+        <span id="profileAccountBadge" style="display: inline-block; margin-top: 6px; font-size: 0.78rem; padding: 2px 10px; border-radius: 12px; background: #dcfce7; color: #166534; font-weight: 600;">
           Cloud Account Active
         </span>
       </div>
 
-      <div style="padding: 14px 0; display: flex; flex-direction: column; gap: 10px; font-size: 0.92rem;">
-        <div style="display: flex; justify-content: space-between;">
+      <!-- View Mode Details -->
+      <div id="profileViewFields" style="padding: 14px 0; display: flex; flex-direction: column; gap: 10px; font-size: 0.92rem;">
+        <div style="display: flex; justify-content: space-between; gap: 10px;">
           <span class="text-muted"><i class="fa-solid fa-envelope"></i> Email / Account:</span>
-          <strong id="profileEmailDisplay">Guest / Demo Mode</strong>
+          <strong id="profileEmailDisplay" style="text-align: right; word-break: break-all;">Not Set</strong>
         </div>
-        <div style="display: flex; justify-content: space-between;">
+        <div style="display: flex; justify-content: space-between; gap: 10px;">
           <span class="text-muted"><i class="fa-solid fa-location-dot"></i> Address / City:</span>
-          <strong id="profileAddressDisplay">Not Set</strong>
+          <strong id="profileAddressDisplay" style="text-align: right;">Local Store</strong>
         </div>
-        <div style="display: flex; justify-content: space-between;">
+        <div style="display: flex; justify-content: space-between; gap: 10px;">
           <span class="text-muted"><i class="fa-solid fa-phone"></i> Shop Phone:</span>
-          <strong id="profilePhoneDisplay">Not Set</strong>
+          <strong id="profilePhoneDisplay" style="text-align: right;">Not Provided</strong>
         </div>
-        <div style="display: flex; justify-content: space-between;">
+        <div style="display: flex; justify-content: space-between; gap: 10px;">
           <span class="text-muted"><i class="fa-solid fa-qrcode"></i> Merchant UPI ID:</span>
-          <strong id="profileUpiDisplay" class="text-blue">Not Set</strong>
+          <strong id="profileUpiDisplay" class="text-blue" style="text-align: right;">Not Configured</strong>
         </div>
       </div>
 
-      <div class="modal-actions" style="border-top: 1px solid var(--border); padding-top: 14px; justify-content: space-between;">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('shopProfileModal')">Close</button>
-        <button type="button" class="btn btn-danger" onclick="closeModal('shopProfileModal'); handleFirebaseLogout();">
-          <i class="fa-solid fa-right-from-bracket"></i> Logout
+      <!-- Edit Mode Form Fields -->
+      <div id="profileEditFields" style="display: none; padding: 12px 0; flex-direction: column; gap: 10px; font-size: 0.9rem;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label style="font-size: 0.8rem;">Email / Account</label>
+          <input type="email" id="profileEmailInput" placeholder="yourname@gmail.com">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label style="font-size: 0.8rem;">Address / City</label>
+          <input type="text" id="profileAddressInput" placeholder="e.g. Azamgarh, UP">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label style="font-size: 0.8rem;">Shop Phone</label>
+          <input type="tel" id="profilePhoneInput" placeholder="e.g. 9876543210">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label style="font-size: 0.8rem;">Merchant UPI ID</label>
+          <input type="text" id="profileUpiInput" placeholder="e.g. shopname@ybl">
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="modal-actions" style="border-top: 1px solid var(--border); padding-top: 14px; justify-content: space-between; gap: 8px;">
+        <button type="button" id="toggleEditProfileBtn" class="btn btn-primary btn-sm" onclick="toggleProfileEditMode(true)">
+          <i class="fa-solid fa-pen-to-square"></i> Edit Profile
         </button>
+        <button type="button" id="saveProfileBtn" class="btn btn-success btn-sm" style="display: none;" onclick="saveShopProfileChanges()">
+          <i class="fa-solid fa-check"></i> Save Changes
+        </button>
+        <div style="display: flex; gap: 8px; margin-left: auto;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleProfileEditMode(false); closeModal('shopProfileModal');">Close</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="closeModal('shopProfileModal'); handleFirebaseLogout();">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+          </button>
+        </div>
       </div>
     </div>
   </div>
