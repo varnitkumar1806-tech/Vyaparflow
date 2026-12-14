@@ -562,7 +562,7 @@
     </div>
   </div>
 
-  <!-- Full-Screen Mobile Remote Scanner Overlay (Phone/Tablet View) -->
+ <!-- Full-Screen Mobile Remote Scanner Overlay (Phone/Tablet View) -->
   <div id="mobileRemoteOverlay" style="display: none; position: fixed; inset: 0; background: #0f172a; color: #fff; z-index: 9999; flex-direction: column; padding: 18px; overflow-y: auto;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
       <div>
@@ -572,7 +572,20 @@
       <button class="btn btn-danger btn-sm" onclick="exitMobileRemoteMode()">Exit</button>
     </div>
 
-    <div id="mobileBarcodeReader" style="width: 100%; max-width: 420px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000;"></div>
+    <!-- Camera Preview Container with Guaranteed Height -->
+    <div id="mobileBarcodeReader" style="width: 100%; max-width: 420px; min-height: 260px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; border: 2px solid #334155; display: flex; align-items: center; justify-content: center;">
+      <span style="color: #94a3b8; font-size: 0.9rem;">Camera preview will appear here</span>
+    </div>
+
+    <!-- Explicit Camera Control Buttons for Mobile Browsers -->
+    <div style="display: flex; gap: 10px; justify-content: center; margin-top: 12px; max-width: 420px; width: 100%; margin-left: auto; margin-right: auto;">
+      <button type="button" id="startMobileCamBtn" class="btn btn-primary" style="flex: 1; justify-content: center; padding: 12px;" onclick="startMobileCameraScanner()">
+        <i class="fa-solid fa-camera"></i> Start Camera Scan
+      </button>
+      <button type="button" class="btn btn-secondary" style="padding: 12px;" onclick="switchMobileCamera()" title="Switch Front/Back Camera">
+        <i class="fa-solid fa-camera-rotate"></i>
+      </button>
+    </div>
 
     <div style="margin-top: 16px; max-width: 420px; width: 100%; margin-left: auto; margin-right: auto;">
       <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 6px;">Or type barcode / item ID manually:</p>
