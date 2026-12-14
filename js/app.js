@@ -1502,51 +1502,203 @@ function updateSyncIconStatus() {
 window.addEventListener('online', updateSyncIconStatus);
 window.addEventListener('offline', updateSyncIconStatus);
 document.addEventListener('DOMContentLoaded', updateSyncIconStatus);
+
 // ==========================================
-// SHOP PROFILE MODAL HANDLER
+// DYNAMIC USER PROFILE & PHOTO HANDLER
 // ==========================================
-function openShopProfileModal() {
-  // 1. Grab shop title currently displayed in navbar
-  const shopNameEl = document.getElementById('navShopTitle');
-  const shopName = shopNameEl ? shopNameEl.textContent.trim() : 'VyaparFlow Store';
-
-  // 2. Generate 2-letter initials for the avatar circle (e.g. "Kumar Kirana" -> "KK")
-  const words = shopName.split(' ').filter(Boolean);
-  const initials = words.length >= 2
-    ? (words[0][0] + words[1][0]).toUpperCase()
-    : shopName.slice(0, 2).toUpperCase();
-
-  document.getElementById('profileAvatarInitials').textContent = initials || 'VF';
-  document.getElementById('profileShopNameDisplay').textContent = shopName;
-
-  // 3. Read Firebase Auth user & saved shop profile (from localStorage or global shopProfile if present)
+function getProfileStorageKey() {
   const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
-  const savedProfile = JSON.parse(localStorage.getItem('vyaparflow_shop_profile') || '{}');
-  const activeProfile = (typeof currentShopProfile !== 'undefined' && currentShopProfile) ? currentShopProfile : savedProfile;
+  const uid = user ? (user.uid || user.email) : 'guest_demo';
+  return `vyaparflow_profile_${uid}`;
+}
 
-  const badgeEl = document.getElementById('profileAccountBadge');
-  const emailEl = document.getElementById('profileEmailDisplay');
+function getActiveUserProfile() {
+  const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+  const saved = JSON.parse(localStorage.getItem(getProfileStorageKey()) || '{}');
+  const legacy = JSON.parse(localStorage.getItem('vyaparflow_shop_profile') || '{}');
 
-  if (user) {
-    emailEl.textContent = user.email || 'Authenticated User';
-    badgeEl.textContent = 'Cloud Account Active';
-    badgeEl.style.background = '#dcfce7';
-    badgeEl.style.color = '#166534';
+  const fallbackName = user
+    ? (user.displayName || (user.email ? user.email.split('@')[0] : 'Shop Owner'))
+    : 'Guest User';
+
+  return {
+    userName: saved.userName || fallbackName,
+    email: saved.email || (user && user.email) || 'Offline Demo Mode',
+    address: saved.address || legacy.address || legacy.shopAddress || 'Local Store',
+    phone: saved.phone || legacy.phone || legacy.shopPhone || 'Not Provided',
+    upi: saved.upi || legacy.upi || legacy.shopUpi || 'Not Configured',
+    photoDataUrl: saved.photoDataUrl || (user && user.photoURL) || ''
+  };
+}
+
+function applyProfileToUI() {
+  const data = getActiveUserProfile();
+  const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+
+  // Update Modal Avatar (Photo vs Initials)
+  const avatarImg = document.getElementById('profileAvatarImg');
+  const avatarFallback = document.getElementById('profileAvatarFallback');
+  const navbarBtn = document.getElementById('profileMenuBtn');
+
+  const initials = data.userName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(w => w[0].toUpperCase())
+    .join('') || 'U';
+
+  if (data.photoDataUrl) {
+    if (avatarImg) {
+      avatarImg.src = data.photoDataUrl;
+      avatarImg.style.display = 'block';
+    }
+    if (avatarFallback) avatarFallback.style.display = 'none';
+    if (navbarBtn) {
+      navbarBtn.innerHTML = `<img src="${data.photoDataUrl}" alt="Profile" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">`;
+      navbarBtn.style.padding = '0';
+      navbarBtn.style.overflow = 'hidden';
+    }
   } else {
-    emailEl.textContent = 'Offline Demo Mode';
-    badgeEl.textContent = 'Local Guest Session';
-    badgeEl.style.background = '#fef3c7';
-    badgeEl.style.color = '#92400e';
+    if (avatarImg) avatarImg.style.display = 'none';
+    if (avatarFallback) {
+      avatarFallback.textContent = initials;
+      avatarFallback.style.display = 'flex';
+    }
+    if (navbarBtn) {
+      navbarBtn.innerHTML = `<i class="fa-solid fa-user"></i>`;
+    }
   }
 
-  document.getElementById('profileAddressDisplay').textContent = activeProfile.address || activeProfile.shopAddress || 'Local Store';
-  document.getElementById('profilePhoneDisplay').textContent = activeProfile.phone || activeProfile.shopPhone || 'Not Provided';
-  document.getElementById('profileUpiDisplay').textContent = activeProfile.upi || activeProfile.shopUpi || 'Not Configured';
+  // Update User Name & Account Status Badge
+  const nameDisplay = document.getElementById('profileUserNameDisplay');
+  if (nameDisplay) nameDisplay.textContent = data.userName;
 
-  // 4. Open modal using your existing openModal helper
+  const badgeEl = document.getElementById('profileAccountBadge');
+  if (badgeEl) {
+    if (user) {
+      badgeEl.textContent = 'Cloud Account Active';
+      badgeEl.style.background = '#dcfce7';
+      badgeEl.style.color = '#166534';
+    } else {
+      badgeEl.textContent = 'Local Guest Session';
+      badgeEl.style.background = '#fef3c7';
+      badgeEl.style.color = '#92400e';
+    }
+  }
+
+  // Update View Fields
+  document.getElementById('profileEmailDisplay').textContent = data.email;
+  document.getElementById('profileAddressDisplay').textContent = data.address;
+  document.getElementById('profilePhoneDisplay').textContent = data.phone;
+  document.getElementById('profileUpiDisplay').textContent = data.upi;
+}
+
+function openShopProfileModal() {
+  toggleProfileEditMode(false);
+  applyProfileToUI();
   if (typeof openModal === 'function') {
     openModal('shopProfileModal');
   } else {
     document.getElementById('shopProfileModal').style.display = 'flex';
   }
 }
+
+function toggleProfileEditMode(isEditing) {
+  const data = getActiveUserProfile();
+  const viewFields = document.getElementById('profileViewFields');
+  const editFields = document.getElementById('profileEditFields');
+  const nameDisplay = document.getElementById('profileUserNameDisplay');
+  const nameInput = document.getElementById('profileUserNameInput');
+  const editBtn = document.getElementById('toggleEditProfileBtn');
+  const saveBtn = document.getElementById('saveProfileBtn');
+
+  if (isEditing) {
+    nameInput.value = data.userName;
+    document.getElementById('profileEmailInput').value = data.email === 'Offline Demo Mode' ? '' : data.email;
+    document.getElementById('profileAddressInput').value = data.address === 'Local Store' ? '' : data.address;
+    document.getElementById('profilePhoneInput').value = data.phone === 'Not Provided' ? '' : data.phone;
+    document.getElementById('profileUpiInput').value = data.upi === 'Not Configured' ? '' : data.upi;
+
+    nameDisplay.style.display = 'none';
+    nameInput.style.display = 'block';
+    viewFields.style.display = 'none';
+    editFields.style.display = 'flex';
+    editBtn.style.display = 'none';
+    saveBtn.style.display = 'inline-flex';
+  } else {
+    nameDisplay.style.display = 'block';
+    nameInput.style.display = 'none';
+    viewFields.style.display = 'flex';
+    editFields.style.display = 'none';
+    editBtn.style.display = 'inline-flex';
+    saveBtn.style.display = 'none';
+  }
+}
+
+function saveShopProfileChanges() {
+  const current = getActiveUserProfile();
+  const updated = {
+    ...current,
+    userName: document.getElementById('profileUserNameInput').value.trim() || current.userName,
+    email: document.getElementById('profileEmailInput').value.trim() || current.email,
+    address: document.getElementById('profileAddressInput').value.trim() || 'Local Store',
+    phone: document.getElementById('profilePhoneInput').value.trim() || 'Not Provided',
+    upi: document.getElementById('profileUpiInput').value.trim() || 'Not Configured'
+  };
+
+  localStorage.setItem(getProfileStorageKey(), JSON.stringify(updated));
+
+  // Sync to Firestore user document if logged in
+  const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+  if (user && typeof firebase.firestore === 'function') {
+    firebase.firestore().collection('users').doc(user.uid).set({
+      ownerName: updated.userName,
+      contactEmail: updated.email,
+      shopAddress: updated.address,
+      shopPhone: updated.phone,
+      shopUpi: updated.upi
+    }, { merge: true }).catch(() => {});
+  }
+
+  toggleProfileEditMode(false);
+  applyProfileToUI();
+  if (typeof showToast === 'function') showToast('Profile updated successfully!');
+}
+
+function handleProfilePhotoUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    // Resize image to 200x200 so it saves cleanly in localStorage & syncs fast
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const size = 200;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+      const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      const current = getActiveUserProfile();
+      current.photoDataUrl = compressedDataUrl;
+      localStorage.setItem(getProfileStorageKey(), JSON.stringify(current));
+
+      applyProfileToUI();
+      if (typeof showToast === 'function') showToast('Profile picture updated!');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// Load saved profile avatar into top-right navbar button on page load
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(applyProfileToUI, 600);
+});
